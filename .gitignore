@@ -1,0 +1,8 @@
+# Server runtime data (worlds, logs, downloaded jars) — never commit
+server/
+.jdk25/
+*.jar
+!plugins/LemonDuels.jar
+third-party-jars/
+plugins-src/lemonduels/build/
+plugins-src/lemonduels/.gradle/

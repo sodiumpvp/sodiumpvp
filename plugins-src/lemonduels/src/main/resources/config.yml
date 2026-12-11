@@ -1,0 +1,23 @@
+# LemonDuels configuration
+# Arena/lobby locations are saved here by /setspawn and /dueladmin commands.
+countdown-seconds: 3
+challenge-timeout-seconds: 30
+elo-change: 16
+
+kits:
+  sword:
+    display: "Sword"
+    armor: ["DIAMOND_HELMET", "DIAMOND_CHESTPLATE", "DIAMOND_LEGGINGS", "DIAMOND_BOOTS"]
+    items: ["DIAMOND_SWORD x1", "SHIELD x1", "BOW x1", "ARROW x32", "GOLDEN_APPLE x8", "ENDER_PEARL x4", "COOKED_BEEF x32"]
+  archer:
+    display: "Archer"
+    armor: ["LEATHER_HELMET", "LEATHER_CHESTPLATE", "LEATHER_LEGGINGS", "LEATHER_BOOTS"]
+    items: ["BOW x1", "ARROW x64", "IRON_SWORD x1", "GOLDEN_APPLE x6", "SPECTRAL_ARROW x16"]
+  axe:
+    display: "Axe"
+    armor: ["IRON_HELMET", "IRON_CHESTPLATE", "IRON_LEGGINGS", "IRON_BOOTS"]
+    items: ["IRON_AXE x1", "SHIELD x1", "IRON_SWORD x1", "GOLDEN_APPLE x8", "COOKED_BEEF x32", "WATER_BUCKET x1"]
+  nodebuff:
+    display: "NoDebuff"
+    armor: ["DIAMOND_HELMET", "DIAMOND_CHESTPLATE", "DIAMOND_LEGGINGS", "DIAMOND_BOOTS"]
+    items: ["DIAMOND_SWORD x1", "POTION x1", "GOLDEN_APPLE x16", "ENDER_PEARL x8", "COOKED_BEEF x64"]

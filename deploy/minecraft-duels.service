@@ -1,0 +1,23 @@
+# systemd unit: 24/7 duels server (bare metal / VPS, no Docker).
+# Install (adjust paths/user first):
+#   sudo cp deploy/minecraft-duels.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now minecraft-duels
+# Logs: journalctl -u minecraft-duels -f     Console: (Paper console is via journal)
+[Unit]
+Description=LemonDuels Minecraft Server (Paper + GeyserMC)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=minecraft
+WorkingDirectory=/opt/lemonduels
+ExecStart=/opt/lemonduels/start.sh 4G
+ExecStop=/bin/sh -c 'touch /opt/lemonduels/stop-watchdog; pkill -TERM -f "paper.jar" || true'
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=60
+LimitNOFILE=10000
+
+[Install]
+WantedBy=multi-user.target

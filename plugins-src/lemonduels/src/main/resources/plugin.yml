@@ -1,0 +1,24 @@
+name: LemonDuels
+version: 1.0.0
+main: com.lemonduels.LemonDuels
+api-version: '26.3'
+description: 1v1 duels with kits, queue, stats and leaderboards for Java + Bedrock (Geyser) servers.
+author: Lemon Code (for sodiumpvp)
+commands:
+  duel:
+    description: Duel commands (challenge, accept, queue, kits, stats, leave)
+    usage: /duel <player|accept|deny|queue|kits|stats|top|leave|help> [kit]
+  spawn:
+    description: Teleport to the lobby/spawn
+    usage: /spawn
+  setspawn:
+    description: Set the lobby spawn (admin)
+    usage: /setspawn
+    permission: lemonduels.admin
+permissions:
+  lemonduels.admin:
+    description: Can set up lobby/arena and reload
+    default: op
+  lemonduels.use:
+    description: Can duel
+    default: true

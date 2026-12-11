@@ -1,0 +1,4 @@
+server/
+.jdk25/
+.git/
+*.zip

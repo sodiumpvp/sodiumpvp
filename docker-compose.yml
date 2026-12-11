@@ -1,0 +1,27 @@
+services:
+  minecraft:
+    build: .
+    container_name: lemonduels
+    restart: unless-stopped
+    environment:
+      # Raise to 4G/6G on a bigger machine. Your PC needs free RAM above this.
+      MEMORY: "2G"
+      # Set true after you accept the Minecraft EULA (https://www.minecraft.net/en-us/eula)
+      EULA: "true"
+    ports:
+      # Java edition
+      - "25565:25565/tcp"
+      # Bedrock edition (phone / console / Windows Bedrock) via Geyser.
+      # UDP = RakNet/NetherNet, TCP = NetherNet signaling on the same port.
+      - "19132:19132/udp"
+      - "19132:19132/tcp"
+    volumes:
+      - ./server:/data
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/25565"]
+      interval: 30s
+      timeout: 10s
+      start_period: 120s
+      retries: 3
+    stdin_open: true
+    tty: true
