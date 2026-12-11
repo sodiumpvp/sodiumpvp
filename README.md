@@ -102,7 +102,7 @@ plugins/LemonDuels.jar            Prebuilt custom duels plugin
 plugins-src/lemonduels/           LemonDuels source (Paper 26.3 API, Java 25)
 geyser-config.yml                 Geyser config (Floodgate auth)
 server.properties                 Paper settings (applied on first start)
-.github/workflows/build.yml       CI: builds LemonDuels source on every push
+deploy/build-workflow.yml.example  CI workflow (activate by copying to .github/workflows/build.yml)
 ```
 
 Rebuild the plugin yourself:
