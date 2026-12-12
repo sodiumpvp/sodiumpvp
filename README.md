@@ -1,130 +1,85 @@
-# LemonDuels — Minecraft Duels Server (Java + Bedrock)
+# 🎄 SodiumPvP — Christmas Duels Server (Java + Bedrock)
 
-A 1v1 **duels** server for Minecraft Java 26.3 (Paper) with **GeyserMC + Floodgate**, so
-**Bedrock players (phone / console / Windows Bedrock) join the same world with no Xbox
-account** and fight Java players in the same arena with the same kits.
+A professional **1v1 duels + FFA** server on **Paper 26.3** with **GeyserMC + Floodgate**, so
+**Bedrock players (phone/Xbox/Windows 10, console) join the same world as Java players — no Xbox account needed.**
 
-```
-Java players  ── TCP 25565 ──┐
-                             ├── Paper 26.3 + LemonDuels (kits, queue, stats/ELO)
-Bedrock players ─ UDP 19132 ─┘   via GeyserMC + Floodgate
-```
+Everything is Christmas-themed: snowy lobby, decorated spawn, themed arenas, festive scoreboard/titles.
 
-## What's included
+## Play
 
-| Piece | What it does |
+| Port | Used by |
 |---|---|
-| **Paper 26.3** (build 273) | Server core. Java 25 required. |
-| **LemonDuels** (custom, `plugins-src/`) | 1v1 duels: challenges, matchmaking queue, 4 kits (Sword/Archer/Axe/NoDebuff), countdown, inventory snapshot/restore, win-loss-streak-ELO stats, `/duel top` leaderboard. Auto-builds a starter arena at spawn on first run. |
-| **GeyserMC + Floodgate** | Bedrock players join a Java server, no Microsoft account needed (`auth-type: floodgate`). |
-| **LuckPerms 5.5.95** | Permissions (e.g. `lemonduels.admin`). |
-| **WorldEdit 7.4.6** | Build/edit the arena, lobby and maps in-game. |
-| **ViaVersion 5.13.0** | Lets newer/older Java clients connect. |
+| `25565/tcp` | Minecraft Java |
+| `19132/udp` | Minecraft Bedrock (Geyser) |
 
-All third-party jars are **pinned** and downloaded automatically by the start scripts /
-Docker build — nothing bulky is committed except the small custom `LemonDuels.jar`
-(its source is in [`plugins-src/lemonduels`](plugins-src/lemonduels) if you want to
-rebuild or tweak it).
+On join you spawn in the Christmas lobby with a **hotbar**: 🎄 Unranked Duels · 🏆 Ranked Duels · ⚔ FFA ·
+📊 Stats · ⚙ Settings. Clicking opens kit menus. Also works with commands:
 
-## Run it (24/7)
+```
+/duel <player> [kit] [ranked]     challenge someone
+/duel accept · /duel deny         answer a challenge
+/duel queue [kit]                 unranked auto-match
+/duel ranked [kit]                ranked auto-match (ELO-based)
+/duel leave                       leave duel / queue
+/ffa [kit|leave]                  free-for-all arena
+/duel stats [player] · /duel top  stats GUI + leaderboard
+/duel kits                        list kits
+/spawn                            lobby
+```
 
-### Option A — Docker (recommended for always-on)
-```bash
+**Kits:** Sword · Archer · Axe · NoDebuff — each kit has its **own themed arena**
+(sword = castle courtyard, archer = icy ranges, axe = lumber camp, nodebuff = crystal grotto).
+Extras: ELO + ranks (Bronze→👑 Legend), coins, win streaks, lobby scoreboard, duel countdowns,
+kit snapshots restored after matches, challenge timeouts, tab-complete.
+
+Bundled plugins: **SodiumPvP** (custom, source in `plugins-src/lemonduels/`),
+LuckPerms (ranks/permissions), WorldEdit (building), ViaVersion (older Java versions), Geyser + Floodgate.
+
+## Run it (24/7 options)
+
+**Docker (recommended 24/7):**
+```
 docker compose up -d --build
-docker logs -f lemonduels      # first boot takes a few minutes
+docker logs -f sodiumpvp
 ```
-Compose uses `restart: unless-stopped` + a healthcheck on TCP 25565, so the server
-comes back after crashes/reboots. World and configs persist in `./server`.
+`restart: unless-stopped` + healthcheck keep it up. Data lives in `./server`.
 
-> **Important:** a server that is "24/7" must run on a machine that is on 24/7 —
-> a VPS (see `deploy/`) or your own always-on PC. A laptop that sleeps will sleep
-> the server too.
+**Bare metal / VPS:** `./start.sh 4G` (downloads pinned jars + Java 25 if needed),
+or `./watchdog.sh` for auto-restart, or the systemd unit in `deploy/minecraft-duels.service`.
 
-### Option B — Bare metal (Linux/macOS)
-```bash
-./start.sh 4G        # downloads jars, accepts EULA, runs the server
-```
-Java 25+ is auto-downloaded into `./.jdk25` if missing.
+**Windows:** `start.bat`
 
-For crash-proof 24/7 on a VPS, use the watchdog (restarts the server if it exits):
-```bash
-./watchdog.sh 4G     # or install deploy/minecraft-duels.service with systemd
-```
+"24/7" means the machine must stay on — a VPS, home PC/server or cloud host running the above.
 
-### Option C — Windows
-```bat
-start.bat 4G
-```
-Requires Java 25+ on PATH (https://adoptium.net/temurin/releases/?version=25).
-
-### Ports to open (router / firewall / VPS panel)
-- `25565/tcp` — Java edition
-- `19132/udp` **and** `19132/tcp` — Bedrock edition (Geyser)
-
-## Join & play
-
-- **Java:** add server `YOUR-IP:25565`
-- **Bedrock:** Servers → Add Server → address `YOUR-IP`, port `19132`
-
-First run builds the duel arena at world spawn automatically — players can duel
-immediately. In game:
+## Admin / operators 🎄
 
 ```
-/duel <player> [kit]   challenge a player (sword, archer, axe, nodebuff)
-/duel accept|deny      respond to a challenge
-/duel queue [kit]      auto-match with a waiting player
-/duel leave            forfeit current duel
-/duel kits             list kits
-/duel stats [player]   wins / losses / streak / ELO
-/duel top              leaderboard
-/spawn                 back to lobby
+/sodiumadmin
 ```
+Checks first: **only server operators** (OP, or the `sodiumpvp.admin` permission) can open it —
+everyone else gets refused. The panel is a full GUI and **everything is customizable in-game**:
 
-Admins (permission `lemonduels.admin`, OP by default):
-```
-/duel admin buildarena     rebuild lobby+arena where you stand
-/duel admin setlobby|setarena1|setarena2
-/duel admin reload
-/setspawn
-```
+- **Build Starter Pack** — (re)builds the Christmas lobby + one themed arena per kit around world spawn
+- **Kits** — rename (chat prompt), enable/disable, cycle GUI icons
+- **Arenas** — build a kit arena at your location, teleport to arenas, delete arenas, set lobby spawn
+- **Server Settings** — countdown, challenge timeout, ELO swing/range, coin rewards, Christmas theme on/off, MOTD
+- **Broadcast** a message to everyone · **Restart** the server (shift-click to confirm) · **Reload config**
 
-Kits, countdown and ELO swing are editable in `server/plugins/LemonDuels/config.yml`
-after first start. Stats persist in `server/plugins/LemonDuels/stats.yml`.
+On **first run** the spawn + kit arenas are built automatically — just join and play.
+Kits/settings also live in `plugins/SodiumPvP/config.yml` on the server.
 
-## Project layout
+## Files
 
 ```
-Dockerfile / docker-compose.yml   Containerised 24/7 server
-start.sh / start.bat              No-Docker launchers (pinned downloads)
-watchdog.sh                       Bare-metal restart loop
-deploy/minecraft-duels.service    systemd unit for VPS hosting
-plugins/LemonDuels.jar            Prebuilt custom duels plugin
-plugins-src/lemonduels/           LemonDuels source (Paper 26.3 API, Java 25)
-geyser-config.yml                 Geyser config (Floodgate auth)
-server.properties                 Paper settings (applied on first start)
-deploy/build-workflow.yml.example  CI workflow (activate by copying to .github/workflows/build.yml)
+Dockerfile  docker-compose.yml  docker-entrypoint.sh   Docker 24/7 path
+start.sh  start.bat  watchdog.sh                       bare-metal launchers + auto-restart
+server.properties  geyser-config.yml                   server + Bedrock config
+plugins/SodiumPvP.jar                                  prebuilt plugin (source: plugins-src/lemonduels/)
+deploy/minecraft-duels.service                         systemd unit
+deploy/build-workflow.yml.example                      CI workflow (activate by copying to .github/workflows/build.yml)
 ```
 
-Rebuild the plugin yourself:
-```bash
-gradle -p plugins-src/lemonduels build   # needs JDK 25
-cp plugins-src/lemonduels/build/libs/LemonDuels.jar plugins/LemonDuels.jar
-```
+Pinned: Paper `26.3-273`, Geyser `2.12.2-b1333`, Floodgate `2.2.5-b141`, Java 25.
+Source build: `gradle -p plugins-src/lemonduels build` → `SodiumPvP.jar`.
 
-## Updating
-
-Versions are pinned in `Dockerfile`, `start.sh` and `start.bat`. To update Paper /
-Geyser / plugins, change those URLs (Paper: https://papermc.io/downloads/paper ·
-Geyser: https://geysermc.org/download), then restart. Back up `./server` first.
-
-## Notes & limits
-
-- LemonDuels supports **one arena at a time** (two spawns). Multiple simultaneous
-  arenas would need a match-per-arena allocator — a natural next feature.
-- `online-mode=true`: Java players need a real Minecraft account; Bedrock players
-  join account-free through Floodgate.
-- Server console: with Docker use `docker attach lemonduels` (or exec), with
-  `watchdog.sh` type in its terminal, with systemd use `journalctl -u minecraft-duels -f`.
-
-Built for sodiumpvp. Have a Bedrock friend test the 19132 port — that's the one
-firewalls most often block!
+> SodiumPvP is a community server pack; not affiliated with Mojang or Microsoft.

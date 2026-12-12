@@ -1,4 +1,4 @@
-name: Build LemonDuels plugin
+name: Build SodiumPvP plugin
 
 on:
   push:
@@ -13,13 +13,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Build LemonDuels
+      - name: Build SodiumPvP
         run: |
           gradle -p plugins-src/lemonduels build --console=plain
       - name: Smoke check jar contents
         run: |
-          jar tf plugins-src/lemonduels/build/libs/LemonDuels.jar | grep -E 'plugin.yml|com/lemonduels/LemonDuels.class'
+          jar tf plugins-src/lemonduels/build/libs/SodiumPvP.jar | grep -E 'plugin.yml|com/lemonduels/LemonDuels.class'
       - uses: actions/upload-artifact@v4
         with:
-          name: LemonDuels
-          path: plugins-src/lemonduels/build/libs/LemonDuels.jar
+          name: SodiumPvP
+          path: plugins-src/lemonduels/build/libs/SodiumPvP.jar

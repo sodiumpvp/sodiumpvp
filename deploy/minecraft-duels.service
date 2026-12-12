@@ -4,16 +4,16 @@
 #   sudo systemctl daemon-reload && sudo systemctl enable --now minecraft-duels
 # Logs: journalctl -u minecraft-duels -f     Console: (Paper console is via journal)
 [Unit]
-Description=LemonDuels Minecraft Server (Paper + GeyserMC)
+Description=SodiumPvP Minecraft Server (Paper + GeyserMC)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
 User=minecraft
-WorkingDirectory=/opt/lemonduels
-ExecStart=/opt/lemonduels/start.sh 4G
-ExecStop=/bin/sh -c 'touch /opt/lemonduels/stop-watchdog; pkill -TERM -f "paper.jar" || true'
+WorkingDirectory=/opt/sodiumpvp
+ExecStart=/opt/sodiumpvp/start.sh 4G
+ExecStop=/bin/sh -c 'touch /opt/sodiumpvp/stop-watchdog; pkill -TERM -f "paper.jar" || true'
 Restart=on-failure
 RestartSec=10
 TimeoutStopSec=60

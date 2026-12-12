@@ -1,7 +1,7 @@
 services:
   minecraft:
     build: .
-    container_name: lemonduels
+    container_name: sodiumpvp
     restart: unless-stopped
     environment:
       # Raise to 4G/6G on a bigger machine. Your PC needs free RAM above this.

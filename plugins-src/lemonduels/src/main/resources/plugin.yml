@@ -1,24 +1,34 @@
-name: LemonDuels
-version: 1.0.0
+name: SodiumPvP
+version: 2.0.0
 main: com.lemonduels.LemonDuels
 api-version: '26.3'
-description: 1v1 duels with kits, queue, stats and leaderboards for Java + Bedrock (Geyser) servers.
+description: 🎄 SodiumPvP Christmas duels — hotbar menus, Ranked/Unranked duels, FFA, stats, settings and an OP admin panel. Java + Bedrock (Geyser) ready.
 author: Lemon Code (for sodiumpvp)
 commands:
   duel:
-    description: Duel commands (challenge, accept, queue, kits, stats, leave)
-    usage: /duel <player|accept|deny|queue|kits|stats|top|leave|help> [kit]
+    description: Duel commands (challenge, accept, queue, ranked, kits, stats, leave)
+    usage: /duel <player|accept|deny|queue|ranked|unranked|kits|stats|top|leave|help> [kit] [ranked]
+  duels:
+    description: Alias for /duel
+    usage: /duels [args]
   spawn:
     description: Teleport to the lobby/spawn
     usage: /spawn
   setspawn:
     description: Set the lobby spawn (admin)
     usage: /setspawn
-    permission: lemonduels.admin
+    permission: sodiumpvp.admin
+  sodiumadmin:
+    description: Open the SodiumPvP admin panel (operators only)
+    usage: /sodiumadmin [buildpack]
+    permission: sodiumpvp.admin
+  ffa:
+    description: FFA commands (open kit menu, join a kit, leave)
+    usage: /ffa [kit|leave]
 permissions:
-  lemonduels.admin:
-    description: Can set up lobby/arena and reload
+  sodiumpvp.admin:
+    description: Operators — can open /sodiumadmin and set up the server
     default: op
-  lemonduels.use:
-    description: Can duel
+  sodiumpvp.use:
+    description: Can play duels/FFA
     default: true

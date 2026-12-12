@@ -31,7 +31,7 @@ if not exist server\plugins\ViaVersion.jar (
   echo Downloading ViaVersion ...
   powershell -Command "Invoke-WebRequest -Uri 'https://cdn.modrinth.com/data/P1OZGk5p/versions/pUWEudRB/ViaVersion-5.13.0.jar' -OutFile 'server\plugins\ViaVersion.jar'"
 )
-if exist plugins\LemonDuels.jar copy /Y plugins\LemonDuels.jar server\plugins\LemonDuels.jar
+if exist plugins\SodiumPvP.jar copy /Y plugins\SodiumPvP.jar server\plugins\SodiumPvP.jar
 if not exist server\server.properties copy server.properties server\server.properties
 if not exist server\plugins\Geyser-Spigot mkdir server\plugins\Geyser-Spigot
 if not exist server\plugins\Geyser-Spigot\config.yml copy geyser-config.yml server\plugins\Geyser-Spigot\config.yml

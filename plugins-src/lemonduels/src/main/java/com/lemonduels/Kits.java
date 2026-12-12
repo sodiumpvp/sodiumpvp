@@ -26,6 +26,20 @@ final class Kits {
         return plugin.getConfig().isConfigurationSection("kits." + kit);
     }
 
+    static boolean enabled(LemonDuels plugin, String kit) {
+        return exists(plugin, kit) && plugin.getConfig().getBoolean("kits." + kit + ".enabled", true);
+    }
+
+    static List<String> enabledNames(LemonDuels plugin) {
+        return names(plugin).stream().filter(k -> enabled(plugin, k)).toList();
+    }
+
+    static Material icon(LemonDuels plugin, String kit) {
+        String m = plugin.getConfig().getString("kits." + kit + ".icon", "DIAMOND_SWORD");
+        Material mat = Material.matchMaterial(m == null ? "DIAMOND_SWORD" : m.toUpperCase());
+        return mat == null ? Material.DIAMOND_SWORD : mat;
+    }
+
     private static ItemStack parse(String spec) {
         String[] parts = spec.trim().split("\\s+x", 2);
         Material mat = Material.matchMaterial(parts[0].trim().toUpperCase());

@@ -2,7 +2,7 @@
 server/
 .jdk25/
 *.jar
-!plugins/LemonDuels.jar
+!plugins/SodiumPvP.jar
 third-party-jars/
 plugins-src/lemonduels/build/
 plugins-src/lemonduels/.gradle/

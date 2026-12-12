@@ -2,7 +2,7 @@ plugins { id 'java' }
 
 group = 'com.lemonduels'
 version = '1.0.0'
-archivesBaseName = 'LemonDuels'
+archivesBaseName = 'SodiumPvP'
 
 java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
 
@@ -16,5 +16,5 @@ dependencies {
 }
 
 jar {
-    archiveFileName = 'LemonDuels.jar'
+    archiveFileName = 'SodiumPvP.jar'
 }

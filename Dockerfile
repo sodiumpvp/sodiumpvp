@@ -1,4 +1,4 @@
-# LemonDuels - Minecraft Java (Paper) duels server + GeyserMC (Bedrock), single container.
+# SodiumPvP - Minecraft Java (Paper) duels server + GeyserMC (Bedrock), single container.
 # Geyser runs as a Paper plugin, so Java and Bedrock players share one world.
 FROM eclipse-temurin:25-jre
 
@@ -24,7 +24,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
 
 COPY server.properties /opt/server.properties
 COPY geyser-config.yml /opt/geyser-config.yml
-COPY plugins/LemonDuels.jar /opt/plugins/LemonDuels.jar
+COPY plugins/SodiumPvP.jar /opt/plugins/SodiumPvP.jar
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 

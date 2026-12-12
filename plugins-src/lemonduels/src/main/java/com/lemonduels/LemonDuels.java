@@ -5,7 +5,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.block.Block;
+import org.bukkit.NamespacedKey;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -13,39 +13,66 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scoreboard.DisplaySlot;
+import org.bukkit.scoreboard.Objective;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 /**
- * LemonDuels — 1v1 duels for Paper 26.3 servers running GeyserMC,
- * so Java and Bedrock players fight in the same arena with the same kits.
+ * SodiumPvP 🎄 — Christmas-themed duels for Paper 26.3 + GeyserMC.
+ * Java and Bedrock players share the same lobby, hotbar menus, kits and arenas.
  */
 public final class LemonDuels extends JavaPlugin implements Listener {
+    static final String ADMIN_PERM = "sodiumpvp.admin";
+    static NamespacedKey ITEM_TAG, KIT_TAG;
+
     DuelManager duels;
     Stats stats;
+    Settings settings;
+    Arenas arenas;
+    Gui gui;
+    AdminGui adminGui;
 
     @Override public void onEnable() {
+        ITEM_TAG = new NamespacedKey(this, "item_id");
+        KIT_TAG = new NamespacedKey(this, "kit_id");
         saveDefaultConfig();
         stats = new Stats(this);
+        settings = new Settings(this);
+        arenas = new Arenas(this);
         duels = new DuelManager(this);
-        getServer().getPluginManager().registerEvents(this, this);
-        if (getCommand("duel") != null) getCommand("duel").setExecutor(this);
-        if (getCommand("spawn") != null) getCommand("spawn").setExecutor(this);
-        if (getCommand("setspawn") != null) getCommand("setspawn").setExecutor(this);
-        getLogger().info("LemonDuels enabled. Arena ready: " + duels.arenaReady());
+        gui = new Gui(this);
+        adminGui = new AdminGui(this);
+
+        var pm = getServer().getPluginManager();
+        pm.registerEvents(this, this);
+        pm.registerEvents(gui, this);
+        pm.registerEvents(adminGui, this);
+        for (String cmd : List.of("duel", "spawn", "setspawn", "sodiumadmin", "ffa", "duels"))
+            if (getCommand(cmd) != null) getCommand(cmd).setExecutor(this);
+
+        getLogger().info("SodiumPvP enabled 🎄 Arenas: " + arenas.all().size() + " | Arena ready: " + duels.arenaReady());
         if (!duels.arenaReady()) {
-            // First run: build the arena at world spawn so the server is playable immediately.
+            // First run: build the Christmas spawn + a themed arena per kit at world spawn.
             getServer().getScheduler().runTaskLater(this, () -> {
-                if (!duels.arenaReady()) {
-                    buildArenaAt(Bukkit.getWorlds().get(0).getSpawnLocation());
-                }
-            }, 20L);
+                if (!duels.arenaReady()) arenas.buildStarterPack(() -> getLogger().info("SodiumPvP starter pack built 🎄"));
+            }, 40L);
         }
+        // Scoreboard + lobby snow refresher, once a second.
+        getServer().getScheduler().runTaskTimer(this, () -> {
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                if (settings.get(p, Settings.Option.SCOREBOARD)) refreshScoreboard(p);
+                if (settings.get(p, Settings.Option.SNOW) && !duels.busy(p) && getConfig().getBoolean("christmas.enabled", true))
+                    spawnSnow(p);
+            }
+        }, 20L, 20L);
     }
 
     @Override public void onDisable() {
@@ -53,25 +80,71 @@ public final class LemonDuels extends JavaPlugin implements Listener {
     }
 
     static boolean msg(Player p, String text) {
-        p.sendMessage(Component.text("[Duel] ", NamedTextColor.GOLD).append(Component.text(text, NamedTextColor.WHITE)));
+        p.sendMessage(Component.text("🎄 SodiumPvP ", NamedTextColor.RED).append(Component.text(text, NamedTextColor.WHITE)));
         return true;
     }
 
-    private static void msgRaw(CommandSender s, String text) {
-        s.sendMessage(Component.text(text));
+    private static void msgRaw(CommandSender s, String text) { s.sendMessage(Component.text(text)); }
+
+    void giveHotbar(Player p) { if (!duels.busy(p) && !duels.queued(p)) gui.giveHotbar(p); }
+    void giveHotbarIfLobby(Player p) { if (!duels.busy(p)) { gui.giveHotbar(p); } }
+    void giveQueueItem(Player p) {
+        var item = new org.bukkit.inventory.ItemStack(Material.BARRIER);
+        var meta = item.getItemMeta();
+        meta.displayName(Component.text("Leave Queue", NamedTextColor.RED));
+        meta.getPersistentDataContainer().set(ITEM_TAG, PersistentDataType.STRING, "leave-queue");
+        item.setItemMeta(meta);
+        p.getInventory().setItem(8, item);
+    }
+
+    private void spawnSnow(Player p) {
+        Location l = p.getLocation();
+        p.spawnParticle(org.bukkit.Particle.SNOWFLAKE, l.getX(), l.getY() + 3, l.getZ(), 3, 1.5, 0.5, 1.5, 0.02);
+    }
+
+    void refreshScoreboard(Player p) {
+        var board = p.getScoreboard();
+        Objective obj = board.getObjective("sodiumpvp");
+        if (obj == null) {
+            obj = board.registerNewObjective("sodiumpvp", "dummy", Component.text("🎄 SodiumPvP", NamedTextColor.RED));
+            obj.setDisplaySlot(DisplaySlot.SIDEBAR);
+        }
+        // Clear previous lines by resetting entries we may have set.
+        for (String entry : new ArrayList<>(board.getEntries())) board.resetScores(entry);
+        String mode = duels.inMatch(p) ? "In Duel (" + duels.matchOf(p).kit + ")"
+                : duels.inFfa(p) ? "FFA (" + duels.ffaKit(p) + ")"
+                : duels.queued(p) ? "In Queue…" : "Lobby";
+        String[] lines = {
+                "§c§l🎄 SodiumPvP",
+                "",
+                "§f" + p.getName(),
+                "§7Mode: §e" + mode,
+                "§7ELO: §b" + stats.elo(p),
+                "§7Rank: §d" + stats.rankTitle(stats.elo(p)),
+                "§7Coins: §6" + stats.coins(p),
+                "§7Wins: §a" + stats.get(p.getUniqueId(), "wins", 0),
+                "§7Streak: §e" + stats.get(p.getUniqueId(), "streak", 0)
+        };
+        for (int i = 0; i < lines.length; i++) {
+            var score = obj.getScore(lines[i]);
+            score.setScore(lines.length - i);
+        }
+        p.setScoreboard(board);
     }
 
     // ---------------- commands ----------------
     @Override public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
         return switch (cmd.getName().toLowerCase()) {
-            case "spawn" -> player(sender).map(p -> { p.teleport(duels.lobby()); msg(p, "Teleported to lobby."); return true; }).orElse(false);
+            case "spawn" -> player(sender).map(p -> { duels.dequeue(p); duels.leaveFfa(p, true); p.teleport(duels.lobby()); giveHotbarIfLobby(p); msg(p, "Teleported to lobby."); return true; }).orElse(false);
             case "setspawn" -> {
                 var p = player(sender); if (p.isEmpty()) yield false;
                 duels.saveLocation("lobby", p.get().getLocation());
                 msg(p.get(), "Lobby spawn set here.");
                 yield true;
             }
-            case "duel" -> duel(sender, args);
+            case "sodiumadmin" -> sodiumAdmin(sender, args);
+            case "ffa" -> ffaCommand(sender, args);
+            case "duel", "duels" -> duel(sender, args);
             default -> false;
         };
     }
@@ -81,6 +154,34 @@ public final class LemonDuels extends JavaPlugin implements Listener {
         msgRaw(s, "Only players can use this command."); return java.util.Optional.empty();
     }
 
+    private boolean sodiumAdmin(CommandSender sender, String[] args) {
+        var opt = player(sender); if (opt.isEmpty()) return true;
+        Player p = opt.get();
+        // Operator check first, as requested: OPs (or the sodiumpvp.admin permission) pass.
+        if (!(p.isOp() || p.hasPermission(ADMIN_PERM))) {
+            msg(p, "⛔ /sodiumadmin is for server operators only.");
+            return true;
+        }
+        if (args.length > 0 && args[0].equalsIgnoreCase("buildpack")) {
+            msg(p, "Building Christmas spawn + kit arenas…");
+            arenas.buildStarterPack(() -> msg(p, "Starter pack built! 🎄"));
+            return true;
+        }
+        adminGui.openMain(p);
+        return true;
+    }
+
+    private boolean ffaCommand(CommandSender sender, String[] args) {
+        var opt = player(sender); if (opt.isEmpty()) return true;
+        Player p = opt.get();
+        if (args.length == 0) { gui.openFfaMenu(p); return true; }
+        String sub = args[0].toLowerCase();
+        if (sub.equals("leave")) { duels.leaveFfa(p, false); return true; }
+        if (Kits.enabled(this, sub)) { duels.joinFfa(p, sub); return true; }
+        msg(p, "Usage: /ffa [kit|leave] — kits: " + String.join(", ", Kits.enabledNames(this)));
+        return true;
+    }
+
     private boolean duel(CommandSender sender, String[] args) {
         var opt = player(sender); if (opt.isEmpty()) return true;
         Player p = opt.get();
@@ -88,8 +189,9 @@ public final class LemonDuels extends JavaPlugin implements Listener {
         String sub = args[0].toLowerCase();
 
         if (sub.equals("admin")) {
-            if (!sender.hasPermission("lemonduels.admin")) { LemonDuels.msg(p, "No permission (lemonduels.admin)."); return true; }
-            return admin(p, args);
+            if (!adminGui.isAdmin(p)) { msg(p, "⛔ Operators only (/sodiumadmin)."); return true; }
+            adminGui.openMain(p);
+            return true;
         }
         stats.touch(p);
         switch (sub) {
@@ -100,132 +202,145 @@ public final class LemonDuels extends JavaPlugin implements Listener {
                 else {
                     var from = Bukkit.getPlayer(c.from());
                     if (from == null || !from.isOnline()) msg(p, "Challenger went offline.");
-                    else { duels.dequeue(from); duels.dequeue(p); duels.startMatch(from, p, c.kit()); }
+                    else { duels.dequeue(from); duels.dequeue(p); duels.startMatch(from, p, c.kit(), c.mode()); }
                 }
             }
             case "deny" -> duels.deny(p);
             case "leave" -> duels.forfeit(p);
-            case "kits" -> msg(p, "Kits: " + String.join(", ", Kits.names(this)) + " — /duel <player> [kit] or /duel queue [kit]");
-            case "queue" -> {
-                String kit = args.length > 1 ? args[1].toLowerCase() : defaultKit();
-                if (!Kits.exists(this, kit)) msg(p, "Unknown kit '" + kit + "'. Kits: " + String.join(", ", Kits.names(this)));
-                else duels.queue(p, kit);
-            }
+            case "kits" -> msg(p, "Kits: " + String.join(", ", Kits.enabledNames(this)) + " — /duel <player> [kit] or use the hotbar menus.");
+            case "queue" -> queueCmd(p, args, DuelManager.Mode.UNRANKED);
+            case "ranked" -> queueCmd(p, args, DuelManager.Mode.RANKED);
+            case "unranked" -> queueCmd(p, args, DuelManager.Mode.UNRANKED);
             case "stats" -> {
                 Player t = args.length > 1 ? Bukkit.getPlayerExact(args[1]) : p;
-                msg(p, t == null ? "Player not found." : stats.summary(t.getUniqueId(), t.getName()));
+                if (t != null) gui.openStats(p, t.getUniqueId(), t.getName());
+                else msg(p, stats.summary(p.getUniqueId(), p.getName()));
             }
             case "top" -> stats.leaderboard(10).forEach(line -> msg(p, line));
-            default -> { // /duel <player> [kit]
+            default -> {
                 Player target = Bukkit.getPlayerExact(args[0]);
                 String kit = args.length > 1 ? args[1].toLowerCase() : defaultKit();
+                DuelManager.Mode mode = DuelManager.Mode.UNRANKED;
+                if (args.length > 2 && args[2].equalsIgnoreCase("ranked")) mode = DuelManager.Mode.RANKED;
                 if (target == null) msg(p, "Player '" + args[0] + "' not found online.");
-                else if (!Kits.exists(this, kit)) msg(p, "Unknown kit '" + kit + "'. Kits: " + String.join(", ", Kits.names(this)));
-                else duels.challenge(p, target, kit);
+                else if (!Kits.enabled(this, kit)) msg(p, "Unknown/disabled kit '" + kit + "'. Kits: " + String.join(", ", Kits.enabledNames(this)));
+                else duels.challenge(p, target, kit, mode);
             }
         }
+        return true;
+    }
+
+    private boolean queueCmd(Player p, String[] args, DuelManager.Mode mode) {
+        String kit = args.length > 1 ? args[1].toLowerCase() : defaultKit();
+        if (!Kits.enabled(this, kit)) msg(p, "Unknown/disabled kit '" + kit + "'. Kits: " + String.join(", ", Kits.enabledNames(this)));
+        else duels.queue(p, kit, mode);
         return true;
     }
 
     private String defaultKit() {
-        var names = Kits.names(this);
-        return getConfig().getString("default-kit", names.isEmpty() ? "sword" : names.get(0));
-    }
-
-    private boolean admin(Player p, String[] args) {
-        if (args.length < 2) { msg(p, "Usage: /duel admin <setlobby|setarena1|setarena2|buildarena|reload>"); return true; }
-        switch (args[1].toLowerCase()) {
-            case "setlobby" -> { duels.saveLocation("lobby", p.getLocation()); msg(p, "Lobby set here."); }
-            case "setarena1" -> { duels.saveLocation("arena.one", p.getLocation()); msg(p, "Arena spawn 1 set here."); }
-            case "setarena2" -> { duels.saveLocation("arena.two", p.getLocation()); msg(p, "Arena spawn 2 set here."); }
-            case "reload" -> { reloadConfig(); msg(p, "Config reloaded."); }
-            case "buildarena" -> buildArena(p);
-            default -> msg(p, "Unknown admin action. Use setlobby|setarena1|setarena2|buildarena|reload");
-        }
-        return true;
-    }
-
-    /** Builds a flat 41x41 duel platform centred on the admin and sets lobby + both spawns. */
-    private void buildArena(Player p) { buildArenaAt(p.getLocation()); msg(p, "Arena built! Lobby + both spawns set. Players can duel now."); }
-
-    private void buildArenaAt(Location c) {
-        // Loading 41x41 blocks synchronously in unloaded chunks stalls the server
-        // (Paper watchdog thread dump). Preload the chunks async, then build.
-        org.bukkit.World w = c.getWorld();
-        int cx = c.getBlockX(), cz = c.getBlockZ(), y = c.getBlockY() - 1;
-        var futures = new java.util.ArrayList<java.util.concurrent.CompletableFuture<org.bukkit.Chunk>>();
-        for (int x = cx - 20; x <= cx + 20; x += 16)
-            for (int z = cz - 20; z <= cz + 20; z += 16)
-                futures.add(w.getChunkAtAsync(x, z));
-        java.util.concurrent.CompletableFuture.allOf(futures.toArray(new java.util.concurrent.CompletableFuture[0]))
-            .thenAccept(v -> getServer().getScheduler().runTask(this, () -> {
-                for (int x = cx - 20; x <= cx + 20; x++)
-                    for (int z = cz - 20; z <= cz + 20; z++) {
-                        w.getBlockAt(x, y, z).setType(Material.STONE_BRICKS);
-                        w.getBlockAt(x, y + 1, z).setType(Material.AIR);
-                    }
-                Location lobby = new Location(w, cx + .5, y + 1, cz + .5);
-                Location one = new Location(w, cx - 15 + .5, y + 1, cz + .5, 90f, 0f);
-                Location two = new Location(w, cx + 15 + .5, y + 1, cz + .5, -90f, 0f);
-                duels.saveLocation("lobby", lobby);
-                duels.saveLocation("arena.one", one);
-                duels.saveLocation("arena.two", two);
-                getLogger().info("Built starter duel arena at world spawn. Move it anytime with /duel admin buildarena.");
-            }));
+        var names = Kits.enabledNames(this);
+        String def = getConfig().getString("default-kit", names.isEmpty() ? "sword" : names.get(0));
+        return Kits.enabled(this, def) ? def : (names.isEmpty() ? def : names.get(0));
     }
 
     private void help(Player p) {
-        msg(p, "--- LemonDuels ---");
-        msg(p, "/duel <player> [kit] - challenge a player");
+        msg(p, "--- 🎄 SodiumPvP Duels ---");
+        msg(p, "Hotbar: Unranked / Ranked / FFA / Stats / Settings");
+        msg(p, "/duel <player> [kit] [ranked] - challenge a player");
         msg(p, "/duel accept | /duel deny - respond to a challenge");
-        msg(p, "/duel queue [kit] - auto-match with a waiting player");
-        msg(p, "/duel leave - forfeit your current duel");
-        msg(p, "/duel kits - list kits (" + String.join(", ", Kits.names(this)) + ")");
-        msg(p, "/duel stats [player] - win/loss/ELO stats");
-        msg(p, "/duel top - leaderboard");
+        msg(p, "/duel queue [kit] | /duel ranked [kit] - auto-match");
+        msg(p, "/duel leave - leave duel/queue");
+        msg(p, "/ffa [kit] - free-for-all arenas");
+        msg(p, "/duel kits - list kits (" + String.join(", ", Kits.enabledNames(this)) + ")");
+        msg(p, "/duel stats [player] - stats GUI | /duel top - leaderboard");
         msg(p, "/spawn - back to lobby");
-        if (p.hasPermission("lemonduels.admin")) msg(p, "Admin: /duel admin buildarena|setlobby|setarena1|setarena2|reload");
+        if (adminGui.isAdmin(p)) msg(p, "Admin: /sodiumadmin opens the admin panel 🎄");
     }
 
     @Override public List<String> onTabComplete(CommandSender s, Command c, String alias, String[] args) {
-        if (!c.getName().equalsIgnoreCase("duel")) return Collections.emptyList();
+        String name = c.getName().toLowerCase();
+        if (name.equals("ffa")) {
+            if (args.length == 1) {
+                var pool = new ArrayList<>(Kits.enabledNames(this)); pool.add("leave");
+                return pool.stream().filter(x -> x.startsWith(args[0].toLowerCase())).toList();
+            }
+            return Collections.emptyList();
+        }
+        if (!name.equals("duel") && !name.equals("duels")) return Collections.emptyList();
         if (args.length == 1) {
-            List<String> out = new ArrayList<>(List.of("accept", "deny", "queue", "kits", "stats", "top", "leave", "help"));
-            if (s.hasPermission("lemonduels.admin")) out.add("admin");
+            List<String> out = new ArrayList<>(List.of("accept", "deny", "queue", "ranked", "unranked", "kits", "stats", "top", "leave", "help"));
+            if (s.hasPermission(ADMIN_PERM)) out.add("admin");
             Bukkit.getOnlinePlayers().forEach(pl -> out.add(pl.getName()));
             return out.stream().filter(x -> x.toLowerCase().startsWith(args[0].toLowerCase())).toList();
         }
-        if (args.length == 2 && (args[0].equalsIgnoreCase("queue") || args[0].equalsIgnoreCase("admin"))) {
-            List<String> pool = args[0].equalsIgnoreCase("admin")
-                    ? List.of("buildarena", "setlobby", "setarena1", "setarena2", "reload") : Kits.names(this);
-            return pool.stream().filter(x -> x.startsWith(args[1].toLowerCase())).toList();
+        if (args.length == 2) {
+            if (args[0].equalsIgnoreCase("queue") || args[0].equalsIgnoreCase("ranked") || args[0].equalsIgnoreCase("unranked"))
+                return Kits.enabledNames(this).stream().filter(x -> x.startsWith(args[1].toLowerCase())).toList();
+            if (args[0].equalsIgnoreCase("admin"))
+                return List.of("buildpack").stream().filter(x -> x.startsWith(args[1].toLowerCase())).toList();
         }
-        if (args.length == 3 && args[0].equalsIgnoreCase("duel")) return Kits.names(this);
-        if (args.length == 2) return Kits.names(this).stream().filter(x -> x.startsWith(args[1].toLowerCase())).toList();
+        if (args.length == 2 || (args.length == 3 && args[0].equalsIgnoreCase("duel")))
+            return Kits.enabledNames(this).stream().filter(x -> x.startsWith(args[args.length - 1].toLowerCase())).toList();
         return Collections.emptyList();
     }
 
     // ---------------- events ----------------
+    @EventHandler public void onJoin(PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        stats.touch(p);
+        e.joinMessage(Component.text("🎄 " + p.getName() + " joined SodiumPvP!", NamedTextColor.GREEN));
+        p.sendPlayerListHeaderAndFooter(
+                Component.text("🎄 SodiumPvP", NamedTextColor.RED),
+                Component.text(getConfig().getBoolean("christmas.enabled", true) ? "Happy Holidays! 🎅 Java + Bedrock Duels" : "Java + Bedrock Duels", NamedTextColor.GRAY));
+        // Spawn into the lobby with the hotbar (unless mid-match on rejoin).
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            if (!p.isOnline()) return;
+            if (!duels.busy(p)) {
+                p.teleport(duels.lobby());
+                giveHotbarIfLobby(p);
+            }
+            msg(p, "Welcome to SodiumPvP 🎄 Use the hotbar to play!");
+            if (adminGui.isAdmin(p)) msg(p, "You are an operator — /sodiumadmin opens your admin panel.");
+        }, 5L);
+    }
+
     @EventHandler public void onDeath(PlayerDeathEvent e) {
         var p = e.getEntity();
         var m = duels.matchOf(p);
-        if (m == null) return;
-        if (m.phase == DuelManager.Phase.COUNTDOWN) return;
-        e.setKeepInventory(true); e.getDrops().clear();
-        Player winner = Bukkit.getPlayer(p.getUniqueId().equals(m.a) ? m.b : m.a);
-        e.deathMessage(Component.text(p.getName() + " was defeated in a duel!"));
-        Bukkit.getScheduler().runTask(this, () -> {
-            p.spigot().respawn();
-            if (winner != null && winner.isOnline()) duels.endMatch(winner, p, "");
-            else duels.forfeit(p);
-        });
+        if (m != null) {
+            if (m.phase == DuelManager.Phase.COUNTDOWN) return;
+            e.setKeepInventory(true); e.getDrops().clear();
+            Player winner = Bukkit.getPlayer(p.getUniqueId().equals(m.a) ? m.b : m.a);
+            e.deathMessage(Component.text(p.getName() + " was defeated in a duel!"));
+            Bukkit.getScheduler().runTask(this, () -> {
+                try { p.spigot().respawn(); } catch (Exception ignored) {}
+                if (winner != null && winner.isOnline()) duels.endMatch(winner, p, "");
+                else duels.forfeit(p);
+            });
+            return;
+        }
+        if (duels.inFfa(p)) {
+            e.setKeepInventory(true); e.getDrops().clear();
+            Player killer = p.getKiller();
+            if (killer != null && killer != p && duels.inFfa(killer)) {
+                stats.recordFfaKill(killer, p);
+                msg(killer, "FFA kill! +" + getConfig().getInt("coins-ffa-kill", 10) + " coins ⛏");
+            } else {
+                stats.recordFfaKill(null, p);
+            }
+            e.deathMessage(Component.text("☠ " + p.getName() + (killer != null ? " was eliminated by " + killer.getName() : " died") + " in FFA"));
+            Bukkit.getScheduler().runTask(this, () -> {
+                try { p.spigot().respawn(); } catch (Exception ignored) {}
+                duels.respawnFfa(p);
+            });
+        }
     }
 
     @EventHandler public void onDamage(EntityDamageEvent e) {
         if (e.getEntity() instanceof Player p) {
             var m = duels.matchOf(p);
             if (m != null && m.phase == DuelManager.Phase.COUNTDOWN) e.setCancelled(true);
-            if (m == null && e.getCause() == EntityDamageEvent.DamageCause.FALL && p.getLocation().equals(duels.lobby())) e.setCancelled(true);
+            if (m == null && !duels.inFfa(p) && e.getCause() == EntityDamageEvent.DamageCause.FALL && p.getLocation().equals(duels.lobby())) e.setCancelled(true);
         }
     }
 

@@ -21,8 +21,8 @@ dl Floodgate  "$DIR/plugins/floodgate-spigot.jar" "$FLOODGATE_URL"
 dl LuckPerms  "$DIR/plugins/LuckPerms-Bukkit.jar"   "$LUCKPERMS_URL"
 dl WorldEdit  "$DIR/plugins/worldedit-bukkit.jar"   "$WORLDEDIT_URL"
 dl ViaVersion "$DIR/plugins/ViaVersion.jar"         "$VIAVERSION_URL"
-# Custom LemonDuels plugin (source in plugins-src/, prebuilt jar in plugins/)
-[ -f plugins/LemonDuels.jar ] && cp -f plugins/LemonDuels.jar "$DIR/plugins/LemonDuels.jar"
+# Custom SodiumPvP plugin (source in plugins-src/, prebuilt jar in plugins/)
+[ -f plugins/SodiumPvP.jar ] && cp -f plugins/SodiumPvP.jar "$DIR/plugins/SodiumPvP.jar"
 
 [ -f "$DIR/server.properties" ] || cp server.properties "$DIR/server.properties"
 mkdir -p "$DIR/plugins/Geyser-Spigot"
