@@ -119,6 +119,9 @@ Kits/settings also live in `plugins/SodiumPvP/config.yml` on the server.
 
 ## Files
 
+The companion Christmas plugin source archives and resource pack are in
+[`downloads/christmas-bundle/`](downloads/christmas-bundle/README.md).
+
 ```
 Dockerfile  docker-compose.yml  docker-entrypoint.sh   Docker 24/7 path
 start.sh  start.bat  watchdog.sh                       bare-metal launchers + auto-restart
