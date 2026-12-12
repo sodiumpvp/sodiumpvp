@@ -80,6 +80,7 @@ final class Gui implements Listener {
         inv.setItem(0, tagged(Material.IRON_SWORD, "Unranked Duels", NamedTextColor.GREEN, "open-unranked", "Click to play a casual duel"));
         inv.setItem(1, tagged(Material.DIAMOND_SWORD, "Ranked Duels", NamedTextColor.GOLD, "open-ranked", "Click to climb the ELO ladder"));
         inv.setItem(2, tagged(Material.BOW, "FFA", NamedTextColor.AQUA, "open-ffa", "Click to enter free-for-all"));
+        inv.setItem(3, tagged(Material.BEACON, "Tournaments", NamedTextColor.GOLD, "open-tournaments", "24/7 Sword + Diamond SMP brackets. Click to enter!"));
         inv.setItem(4, tagged(Material.PLAYER_HEAD, "Stats", NamedTextColor.WHITE, "open-stats", "Click to view stats & leaderboard"));
         inv.setItem(7, tagged(Material.COMPARATOR, "Settings", NamedTextColor.YELLOW, "open-settings", "Click to change your settings"));
         if (p.isOp() || p.hasPermission(LemonDuels.ADMIN_PERM))
@@ -107,7 +108,7 @@ final class Gui implements Listener {
         fillBorder(inv);
         var kits = Kits.enabledNames(plugin);
         ModeLabel label = mode == DuelManager.Mode.RANKED ? ModeLabel.RANKED : ModeLabel.UNRANKED;
-        for (int i = 0; i < kits.size() && i < 7; i++) inv.setItem(10 + i, kitItem(kits.get(i), label));
+        for (int i = 0; i < kits.size() && i < 14; i++) inv.setItem(10 + i + (i >= 7 ? 2 : 0), kitItem(kits.get(i), label));
         if (kits.isEmpty()) inv.setItem(13, tagged(Material.BARRIER, "No kits enabled", NamedTextColor.RED, "none", "Ask an admin in /sodiumadmin"));
         inv.setItem(22, tagged(Material.BARRIER, "Leave Queue", NamedTextColor.RED, "leave-queue"));
         p.openInventory(inv);
@@ -118,8 +119,37 @@ final class Gui implements Listener {
         Inventory inv = open(p, "ffa", "🎄 FFA — pick a kit", 3);
         fillBorder(inv);
         var kits = Kits.enabledNames(plugin);
-        for (int i = 0; i < kits.size() && i < 7; i++) inv.setItem(10 + i, kitItem(kits.get(i), null));
+        for (int i = 0; i < kits.size() && i < 14; i++) inv.setItem(10 + i + (i >= 7 ? 2 : 0), kitItem(kits.get(i), null));
         if (kits.isEmpty()) inv.setItem(13, tagged(Material.BARRIER, "No kits enabled", NamedTextColor.RED, "none"));
+        p.openInventory(inv);
+    }
+
+    void openTournaments(Player p) {
+        Inventory inv = open(p, "tournaments", "🏆 24/7 Tournaments", 3);
+        fillBorder(inv);
+        int slot = plugin.tournaments.byId.size() == 1 ? 13 : 10;
+        if (plugin.tournaments.byId.isEmpty()) {
+            inv.setItem(13, tagged(Material.BARRIER, "No tournaments enabled", NamedTextColor.RED, "none", "An admin enables them in config.yml → tournaments"));
+        }
+        for (Tournaments.T t : plugin.tournaments.byId.values()) {
+            boolean entered = t.entrants.contains(p.getUniqueId());
+            Material icon = t.id.equals("smp") ? Material.DIAMOND_CHESTPLATE : Material.DIAMOND_SWORD;
+            ItemStack item = new ItemStack(icon);
+            ItemMeta meta = item.getItemMeta();
+            meta.displayName(Component.text(t.display, NamedTextColor.GOLD));
+            meta.getPersistentDataContainer().set(LemonDuels.ITEM_TAG, PersistentDataType.STRING, "tournament");
+            meta.getPersistentDataContainer().set(LemonDuels.KIT_TAG, PersistentDataType.STRING, t.id);
+            List<Component> lore = new ArrayList<>();
+            lore.add(Component.text(plugin.tournaments.statusLine(t), NamedTextColor.YELLOW));
+            lore.add(Component.text("Kit: " + Kits.display(plugin, t.kit) + " · 24/7 single-elimination", NamedTextColor.GRAY));
+            lore.add(Component.text(plugin.getConfig().getInt("tournaments.coins-winner", 1000) + " coins to the champion!", NamedTextColor.GRAY));
+            lore.add(Component.text(entered ? "You're entered! Click to leave." : "Click to enter", entered ? NamedTextColor.GREEN : NamedTextColor.WHITE));
+            meta.lore(lore);
+            item.setItemMeta(meta);
+            inv.setItem(slot, item);
+            slot += 9; // one tournament per row
+        }
+        inv.setItem(22, tagged(Material.ARROW, "Back", NamedTextColor.WHITE, "goto-lobby-items"));
         p.openInventory(inv);
     }
 
@@ -210,6 +240,7 @@ final class Gui implements Listener {
             case "open-unranked" -> openKitMenu(p, DuelManager.Mode.UNRANKED);
             case "open-ranked" -> openKitMenu(p, DuelManager.Mode.RANKED);
             case "open-ffa" -> openFfaMenu(p);
+            case "open-tournaments" -> openTournaments(p);
             case "open-stats" -> openStats(p, p.getUniqueId(), p.getName());
             case "open-settings" -> openSettingsMenu(p);
             case "open-admin" -> plugin.adminGui.openMain(p);
@@ -266,6 +297,13 @@ final class Gui implements Listener {
                     plugin.refreshScoreboard(p);
                     openSettingsMenu(p);
                 }
+            }
+            case "tournaments" -> {
+                if (id.equals("tournament")) {
+                    String tid = clicked.getItemMeta().getPersistentDataContainer().get(LemonDuels.KIT_TAG, PersistentDataType.STRING);
+                    plugin.tournaments.toggleJoin(p, tid);
+                    openTournaments(p);
+                } else if (id.equals("goto-lobby-items")) { p.closeInventory(); plugin.giveHotbarIfLobby(p); }
             }
             case "goto-lobby-items" -> { p.closeInventory(); plugin.giveHotbarIfLobby(p); }
         }

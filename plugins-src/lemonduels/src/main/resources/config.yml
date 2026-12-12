@@ -14,13 +14,41 @@ christmas:
 server:
   motd: "🎄 SodiumPvP | Christmas Duels — Java + Bedrock | /duel help"
 
+# Kits follow the MCTier gamemodes + subtiers: HT1 = full high-tier meta set,
+# LT1 = the lighter low-tier variant (weaker armor/enchants, less healing).
+# Enchantments: append " ENCHANT:level" to an item, e.g. "DIAMOND_SWORD x1 SHARPNESS:3".
+# The two 24/7 tournaments use kits.sword (HT1) and kits.smp (Diamond SMP HT1).
 kits:
   sword:
-    display: "Sword"
+    display: "Sword HT1"
     icon: DIAMOND_SWORD
     enabled: true
-    armor: ["DIAMOND_HELMET", "DIAMOND_CHESTPLATE", "DIAMOND_LEGGINGS", "DIAMOND_BOOTS"]
-    items: ["DIAMOND_SWORD x1", "SHIELD x1", "BOW x1", "ARROW x32", "GOLDEN_APPLE x8", "ENDER_PEARL x4", "COOKED_BEEF x32"]
+    armor: ["DIAMOND_HELMET PROTECTION:1", "DIAMOND_CHESTPLATE PROTECTION:1", "DIAMOND_LEGGINGS PROTECTION:1", "DIAMOND_BOOTS PROTECTION:1"]
+    items: ["DIAMOND_SWORD x1 SHARPNESS:3", "SHIELD x1", "BOW x1 POWER:3", "ARROW x32", "GOLDEN_APPLE x8", "ENDER_PEARL x4", "COOKED_BEEF x32"]
+  sword-lt:
+    display: "Sword LT1"
+    icon: IRON_SWORD
+    enabled: true
+    armor: ["IRON_HELMET PROTECTION:1", "IRON_CHESTPLATE PROTECTION:1", "IRON_LEGGINGS PROTECTION:1", "IRON_BOOTS PROTECTION:1"]
+    items: ["IRON_SWORD x1 SHARPNESS:2", "SHIELD x1", "BOW x1", "ARROW x32", "GOLDEN_APPLE x4", "COOKED_BEEF x32"]
+  smp:
+    display: "Diamond SMP HT1"
+    icon: DIAMOND_CHESTPLATE
+    enabled: true
+    armor: ["DIAMOND_HELMET PROTECTION:2", "DIAMOND_CHESTPLATE PROTECTION:2", "DIAMOND_LEGGINGS PROTECTION:2", "DIAMOND_BOOTS PROTECTION:2"]
+    items: ["DIAMOND_SWORD x1 SHARPNESS:4", "BOW x1 POWER:3", "ARROW x64", "SHIELD x1", "TOTEM_OF_UNDYING x2", "GOLDEN_APPLE x12", "GOLDEN_CARROT x32", "ENDER_PEARL x8", "COBWEB x16", "COOKED_BEEF x64"]
+  smp-lt:
+    display: "Diamond SMP LT1"
+    icon: IRON_CHESTPLATE
+    enabled: true
+    armor: ["IRON_HELMET PROTECTION:1", "IRON_CHESTPLATE PROTECTION:1", "IRON_LEGGINGS PROTECTION:1", "IRON_BOOTS PROTECTION:1"]
+    items: ["IRON_SWORD x1 SHARPNESS:3", "BOW x1 POWER:2", "ARROW x48", "SHIELD x1", "GOLDEN_APPLE x6", "GOLDEN_CARROT x32", "ENDER_PEARL x4", "COOKED_BEEF x48"]
+  axe-lt:
+    display: "Axe LT1"
+    icon: STONE_AXE
+    enabled: true
+    armor: ["CHAINMAIL_HELMET", "CHAINMAIL_CHESTPLATE", "CHAINMAIL_LEGGINGS", "CHAINMAIL_BOOTS"]
+    items: ["STONE_AXE x1", "SHIELD x1", "IRON_SWORD x1", "GOLDEN_APPLE x4", "COOKED_BEEF x32"]
   archer:
     display: "Archer"
     icon: BOW
@@ -39,3 +67,21 @@ kits:
     enabled: true
     armor: ["DIAMOND_HELMET", "DIAMOND_CHESTPLATE", "DIAMOND_LEGGINGS", "DIAMOND_BOOTS"]
     items: ["DIAMOND_SWORD x1", "POTION x1", "GOLDEN_APPLE x16", "ENDER_PEARL x8", "COOKED_BEEF x64"]
+
+# 24/7 tournaments: registration opens, an 8-player single-elimination bracket
+# runs, then the next cycle starts immediately — forever, while the server is up.
+tournaments:
+  enabled: true
+  registration-seconds: 90        # how long sign-ups stay open each cycle (restarts if fewer than 2 players)
+  bracket-size: 8                 # max entrants per tournament (first come, first served)
+  coins-winner: 1000
+  coins-runnerup: 300
+  coins-semifinal: 100            # paid to both semifinal losers
+  sword:
+    enabled: true
+    kit: sword                    # Sword HT1
+    display: "Sword Tournament"
+  smp:
+    enabled: true
+    kit: smp                      # Diamond SMP HT1
+    display: "Diamond SMP Tournament"

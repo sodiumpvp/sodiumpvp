@@ -41,11 +41,31 @@ final class Kits {
     }
 
     private static ItemStack parse(String spec) {
-        String[] parts = spec.trim().split("\\s+x", 2);
-        Material mat = Material.matchMaterial(parts[0].trim().toUpperCase());
+        // Format: "MATERIAL xAMOUNT [ENCHANT:level ...]", e.g. "DIAMOND_SWORD x1 SHARPNESS:3"
+        String[] tokens = spec.trim().split("\\s+");
+        if (tokens.length == 0) return null;
+        Material mat = Material.matchMaterial(tokens[0].trim().toUpperCase());
         if (mat == null) return null;
-        int amount = parts.length > 1 ? Math.max(1, Math.min(64, Integer.parseInt(parts[1].trim()))) : 1;
-        return new ItemStack(mat, amount);
+        int amount = 1;
+        ItemStack item = null;
+        for (int i = 1; i < tokens.length; i++) {
+            String tok = tokens[i].trim();
+            if (tok.startsWith("x") || tok.startsWith("X")) {
+                try { amount = Math.max(1, Math.min(64, Integer.parseInt(tok.substring(1)))); } catch (NumberFormatException ignored) {}
+                if (item == null) item = new ItemStack(mat, amount);
+            } else if (tok.contains(":")) {
+                String[] ep = tok.split(":", 2);
+                var ench = org.bukkit.enchantments.Enchantment.getByKey(
+                        org.bukkit.NamespacedKey.minecraft(ep[0].trim().toLowerCase()));
+                int lvl = 1;
+                try { lvl = Math.max(1, Integer.parseInt(ep[1].trim())); } catch (Exception ignored) {}
+                if (ench != null) {
+                    if (item == null) item = new ItemStack(mat, amount);
+                    item.addUnsafeEnchantment(ench, lvl);
+                }
+            }
+        }
+        return item == null ? new ItemStack(mat, amount) : item;
     }
 
     static void apply(LemonDuels plugin, Player p, String kit) {

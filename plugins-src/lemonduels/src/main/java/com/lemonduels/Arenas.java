@@ -87,8 +87,9 @@ final class Arenas {
             World w = c.getWorld();
             Material floor = switch (kit) {
                 case "archer" -> Material.SPRUCE_PLANKS;
-                case "axe" -> Material.COBBLESTONE;
+                case "axe", "axe-lt" -> Material.COBBLESTONE;
                 case "nodebuff" -> Material.SNOW_BLOCK;
+                case "smp", "smp-lt" -> Material.DEEPSLATE_BRICKS;
                 default -> Material.STONE_BRICKS;
             };
             for (int x = cx - 20; x <= cx + 20; x++)
@@ -171,12 +172,11 @@ final class Arenas {
     private void buildNextKit(Location spawn, java.util.List<String> kits, int idx, Runnable done) {
         if (idx >= kits.size()) { done.run(); return; }
         String kit = kits.get(idx);
-        Location c = switch (kit) {
-            case "archer" -> spawn.clone().add(0, 0, 110);
-            case "axe" -> spawn.clone().add(110, 0, 0);
-            case "nodebuff" -> spawn.clone().add(0, 0, -110);
-            default -> spawn.clone().add(-110, 0, 0);
-        };
+        // Ring of offsets around spawn so every kit (incl. MCTier subtiers) gets its own arena.
+        int[][] ring = {{-110, 0}, {110, 0}, {0, 110}, {0, -110}, {-110, -110}, {110, 110}, {110, -110}, {-110, 110}, {220, 0}, {0, 220}, {-220, 0}, {0, -220}};
+        int[] off = ring[Math.floorMod(idx, ring.length)];
+        int ringNo = Math.floorDiv(idx, ring.length);
+        Location c = spawn.clone().add(off[0] + ringNo * 260, 0, off[1] + ringNo * 260);
         preload(c, 32, () -> {
             c.setY(c.getWorld().getHighestBlockYAt(c.getBlockX(), c.getBlockZ()) + 1);
             buildKitArena(c, kit, () -> org.bukkit.Bukkit.getScheduler()

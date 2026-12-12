@@ -12,7 +12,7 @@ Everything is Christmas-themed: snowy lobby, decorated spawn, themed arenas, fes
 | `25565/tcp` | Minecraft Java |
 | `19132/udp` | Minecraft Bedrock (Geyser) |
 
-On join you spawn in the Christmas lobby with a **hotbar**: 🎄 Unranked Duels · 🏆 Ranked Duels · ⚔ FFA ·
+On join you spawn in the Christmas lobby with a **hotbar**: 🎄 Unranked Duels · 🏆 Ranked Duels · 🏆 Tournaments · ⚔ FFA ·
 📊 Stats · ⚙ Settings. Clicking opens kit menus. Also works with commands:
 
 ```
@@ -24,10 +24,23 @@ On join you spawn in the Christmas lobby with a **hotbar**: 🎄 Unranked Duels 
 /ffa [kit|leave]                  free-for-all arena
 /duel stats [player] · /duel top  stats GUI + leaderboard
 /duel kits                        list kits
+/tournament [(list)]               24/7 tournament status (Sword + Diamond SMP)
+/tournament join <sword|smp>       enter/leave a tournament
 /spawn                            lobby
 ```
 
-**Kits:** Sword · Archer · Axe · NoDebuff — each kit has its **own themed arena**
+**Kits (MCTier gamemodes + subtiers):** Sword HT1 · Sword LT1 · Diamond SMP HT1 · Diamond SMP LT1 ·
+Axe HT1 · Axe LT1 · Archer · NoDebuff — each kit has its **own themed arena**. HT1 = full high-tier meta set
+(diamond gear, strong enchants, more healing); LT1 = the lighter low-tier variant (iron/chainmail, weaker
+enchants, less healing). Enchantments are declared in config (`"DIAMOND_SWORD x1 SHARPNESS:3"`).
+
+**Tournaments (24/7)** 🏆 Two always-on single-elimination brackets loop forever while the server is up:
+**Sword Tournament** (Sword HT1) and **Diamond SMP Tournament** (Diamond SMP HT1). Registration opens
+(90s by default, config `tournaments.registration-seconds`) → up to 8 players → semifinals/final →
+champion crowned (1,000 coins; runner-up 300; semifinalists 100) → the next cycle starts immediately.
+Join via the **Tournaments hotbar item (Beacon)**, `/tournament join sword|smp`, or `/tournament` for status.
+Players who log out mid-bracket give their opponent a bye. Admins: `/tournament start <id>` /
+`/tournament cancel <id>`. Everything (bracket size, timers, prizes, kits) is in `config.yml → tournaments`.
 (sword = castle courtyard, archer = icy ranges, axe = lumber camp, nodebuff = crystal grotto).
 Extras: ELO + ranks (Bronze→👑 Legend), coins, win streaks, lobby scoreboard, duel countdowns,
 kit snapshots restored after matches, challenge timeouts, tab-complete.

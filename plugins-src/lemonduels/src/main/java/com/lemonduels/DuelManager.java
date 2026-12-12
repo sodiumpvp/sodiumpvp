@@ -17,12 +17,13 @@ import java.util.UUID;
 /** Challenges, ranked/unranked queues, matches, and FFA. One duel per player; arenas are per-kit. */
 final class DuelManager {
     enum Phase { COUNTDOWN, FIGHTING }
-    enum Mode { RANKED, UNRANKED }
+    enum Mode { RANKED, UNRANKED, TOURNAMENT }
 
     static final class Match {
         final UUID a, b; final String kit; final Mode mode; final Arenas.Arena arena;
         Phase phase = Phase.COUNTDOWN;
         final Kits.Snapshot snapA, snapB;
+        java.util.function.BiConsumer<UUID, UUID> onEnd; // (winner, loser) — used by tournaments
         Match(UUID a, UUID b, String kit, Mode mode, Arenas.Arena arena, Kits.Snapshot sa, Kits.Snapshot sb) {
             this.a = a; this.b = b; this.kit = kit; this.mode = mode; this.arena = arena; snapA = sa; snapB = sb;
         }
@@ -138,16 +139,23 @@ final class DuelManager {
 
     // ---------- matches ----------
     void startMatch(Player a, Player b, String kit, Mode mode) {
+        startMatch(a, b, kit, mode, null);
+    }
+
+    /** Returns false (without starting) if either player is busy or no arena is free — callers may retry. */
+    boolean startMatch(Player a, Player b, String kit, Mode mode, java.util.function.BiConsumer<UUID, UUID> onEnd) {
+        if (busy(a) || busy(b)) return false;
         Arenas.Arena arena = plugin.arenas.freeFor(kit);
         if (arena == null) {
             String hint = "No free " + Kits.display(plugin, kit) + " arena right now. An admin can build one in /sodiumadmin → Arenas.";
             LemonDuels.msg(a, hint); LemonDuels.msg(b, hint);
             plugin.getLogger().warning("No free arena for kit " + kit);
-            return;
+            return false;
         }
         arena.busy = true;
         Match m = new Match(a.getUniqueId(), b.getUniqueId(), kit, mode, arena,
                 Kits.Snapshot.capture(a), Kits.Snapshot.capture(b));
+        m.onEnd = onEnd;
         matches.put(a.getUniqueId(), m); matches.put(b.getUniqueId(), m);
         a.teleport(arena.one); b.teleport(arena.two);
         Kits.apply(plugin, a, kit); Kits.apply(plugin, b, kit);
@@ -176,6 +184,7 @@ final class DuelManager {
                 left--;
             }
         }.runTaskTimer(plugin, 0L, 20L);
+        return true;
     }
 
     private void sound(Player p) {
@@ -195,7 +204,7 @@ final class DuelManager {
         p.showTitle(Title.title(Component.text(text, color), Component.empty(), Title.Times.times(Duration.ZERO, Duration.ofMillis(700), Duration.ZERO)));
     }
 
-    static String modeName(Mode m) { return m == Mode.RANKED ? "Ranked" : "Unranked"; }
+    static String modeName(Mode m) { return m == Mode.RANKED ? "Ranked" : m == Mode.TOURNAMENT ? "Tournament" : "Unranked"; }
 
     void endMatch(Player winner, Player loser, String reason) {
         Match m = matches.get(winner.getUniqueId());
@@ -214,10 +223,15 @@ final class DuelManager {
         }
         LemonDuels.msg(winner, "You won the " + modeName(m.mode) + " duel vs " + loser.getName() + "! +" + coins + " coins. " + reason);
         LemonDuels.msg(loser, "You lost the " + modeName(m.mode) + " duel vs " + winner.getName() + ". " + reason);
-        Bukkit.broadcast(Component.text("⚔ " + winner.getName() + " defeated " + loser.getName()
-                + " in a " + modeName(m.mode) + " " + Kits.display(plugin, m.kit) + " duel! 🎄", NamedTextColor.GOLD));
+        if (m.mode == Mode.TOURNAMENT) {
+            Bukkit.broadcast(Component.text("🏆 " + winner.getName() + " advances in the tournament, defeating " + loser.getName() + "! 🎄", NamedTextColor.GOLD));
+        } else {
+            Bukkit.broadcast(Component.text("⚔ " + winner.getName() + " defeated " + loser.getName()
+                    + " in a " + modeName(m.mode) + " " + Kits.display(plugin, m.kit) + " duel! 🎄", NamedTextColor.GOLD));
+        }
         title(winner, "VICTORY", NamedTextColor.GREEN);
         sound(winner);
+        if (m.onEnd != null) try { m.onEnd.accept(m.a.equals(winner.getUniqueId()) ? m.a : m.b, m.a.equals(winner.getUniqueId()) ? m.b : m.a); } catch (Exception ignored) {}
     }
 
     void forfeit(Player p) {
@@ -228,6 +242,10 @@ final class DuelManager {
             matches.remove(m.a); matches.remove(m.b); m.arena.busy = false;
             ((p.getUniqueId().equals(m.a)) ? m.snapA : m.snapB).restore(p);
             p.teleport(lobby()); plugin.giveHotbar(p);
+            if (m.onEnd != null) try {
+                UUID winner = p.getUniqueId().equals(m.a) ? m.b : m.a;
+                m.onEnd.accept(winner, p.getUniqueId());
+            } catch (Exception ignored) {}
             return;
         }
         endMatch(opp, p, "(" + p.getName() + " left the duel)");

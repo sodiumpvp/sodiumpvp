@@ -39,6 +39,7 @@ public final class LemonDuels extends JavaPlugin implements Listener {
     Arenas arenas;
     Gui gui;
     AdminGui adminGui;
+    Tournaments tournaments;
 
     @Override public void onEnable() {
         ITEM_TAG = new NamespacedKey(this, "item_id");
@@ -50,12 +51,13 @@ public final class LemonDuels extends JavaPlugin implements Listener {
         duels = new DuelManager(this);
         gui = new Gui(this);
         adminGui = new AdminGui(this);
+        tournaments = new Tournaments(this);
 
         var pm = getServer().getPluginManager();
         pm.registerEvents(this, this);
         pm.registerEvents(gui, this);
         pm.registerEvents(adminGui, this);
-        for (String cmd : List.of("duel", "spawn", "setspawn", "sodiumadmin", "ffa", "duels"))
+        for (String cmd : List.of("duel", "spawn", "setspawn", "sodiumadmin", "ffa", "duels", "tournament", "tournaments"))
             if (getCommand(cmd) != null) getCommand(cmd).setExecutor(this);
 
         getLogger().info("SodiumPvP enabled 🎄 Arenas: " + arenas.all().size() + " | Arena ready: " + duels.arenaReady());
@@ -65,6 +67,7 @@ public final class LemonDuels extends JavaPlugin implements Listener {
                 if (!duels.arenaReady()) arenas.buildStarterPack(() -> getLogger().info("SodiumPvP starter pack built 🎄"));
             }, 40L);
         }
+        tournaments.start();
         // Scoreboard + lobby snow refresher, once a second.
         getServer().getScheduler().runTaskTimer(this, () -> {
             for (Player p : Bukkit.getOnlinePlayers()) {
@@ -111,7 +114,8 @@ public final class LemonDuels extends JavaPlugin implements Listener {
         }
         // Clear previous lines by resetting entries we may have set.
         for (String entry : new ArrayList<>(board.getEntries())) board.resetScores(entry);
-        String mode = duels.inMatch(p) ? "In Duel (" + duels.matchOf(p).kit + ")"
+        String mode = tournaments.inActiveMatch(p) ? "🏆 Tournament!"
+                : duels.inMatch(p) ? "In Duel (" + duels.matchOf(p).kit + ")"
                 : duels.inFfa(p) ? "FFA (" + duels.ffaKit(p) + ")"
                 : duels.queued(p) ? "In Queue…" : "Lobby";
         String[] lines = {
@@ -123,13 +127,32 @@ public final class LemonDuels extends JavaPlugin implements Listener {
                 "§7Rank: §d" + stats.rankTitle(stats.elo(p)),
                 "§7Coins: §6" + stats.coins(p),
                 "§7Wins: §a" + stats.get(p.getUniqueId(), "wins", 0),
-                "§7Streak: §e" + stats.get(p.getUniqueId(), "streak", 0)
+                "§7Streak: §e" + stats.get(p.getUniqueId(), "streak", 0),
+                tournamentScoreboardLine()
         };
         for (int i = 0; i < lines.length; i++) {
             var score = obj.getScore(lines[i]);
             score.setScore(lines.length - i);
         }
         p.setScoreboard(board);
+    }
+
+    private String tournamentScoreboardLine() {
+        if (tournaments.byId.isEmpty()) return "§7🏆 No tournaments";
+        StringBuilder sb = new StringBuilder("§7🏆 ");
+        boolean first = true;
+        for (Tournaments.T t : tournaments.byId.values()) {
+            if (!first) sb.append(" §8| ");
+            first = false;
+            long left = Math.max(0, (t.endsAt - System.currentTimeMillis()) / 1000);
+            sb.append(switch (t.phase) {
+                case REGISTRATION -> t.display.replace(" Tournament", "") + ": " + t.entrants.size() + "/" + getConfig().getInt("tournaments.bracket-size", 8) + " · " + left + "s";
+                case RUNNING -> t.display.replace(" Tournament", "") + ": " + t.roundLabel;
+                case FINISHED -> t.display.replace(" Tournament", "") + ": 🏆 " + (t.champion == null ? "?" : org.bukkit.Bukkit.getOfflinePlayer(t.champion).getName());
+            });
+        }
+        String line = sb.toString();
+        return line.length() > 48 ? line.substring(0, 48) : line;
     }
 
     // ---------------- commands ----------------
@@ -144,6 +167,7 @@ public final class LemonDuels extends JavaPlugin implements Listener {
             }
             case "sodiumadmin" -> sodiumAdmin(sender, args);
             case "ffa" -> ffaCommand(sender, args);
+            case "tournament", "tournaments" -> tournamentCommand(sender, args);
             case "duel", "duels" -> duel(sender, args);
             default -> false;
         };
@@ -243,9 +267,47 @@ public final class LemonDuels extends JavaPlugin implements Listener {
         return Kits.enabled(this, def) ? def : (names.isEmpty() ? def : names.get(0));
     }
 
+    private boolean tournamentCommand(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player p)) { sender.sendMessage("Players only."); return true; }
+        if (args.length == 0 || args[0].equalsIgnoreCase("list") || args[0].equalsIgnoreCase("status")) {
+            if (tournaments.byId.isEmpty()) { msg(p, "No tournaments enabled (config.yml → tournaments)."); return true; }
+            msg(p, "--- 🏆 24/7 Tournaments ---");
+            for (Tournaments.T t : tournaments.byId.values()) {
+                boolean in = t.entrants.contains(p.getUniqueId());
+                msg(p, (in ? "§a▶ " : "§7• ") + tournaments.statusLine(t) + (in ? " (you're in!)" : ""));
+            }
+            msg(p, "/tournament join [sword|smp] — enter/leave · /tournament leave [id] — leave · runs 24/7, new bracket every cycle!");
+            if (adminGui.isAdmin(p)) msg(p, "Admin: /tournament start <id> · /tournament cancel <id>");
+            return true;
+        }
+        String sub = args[0].toLowerCase();
+        if (sub.equals("join")) {
+            String id = args.length > 1 ? args[1].toLowerCase()
+                    : tournaments.byId.size() == 1 ? tournaments.byId.keySet().iterator().next() : null;
+            if (id == null) { msg(p, "Usage: /tournament join <" + String.join("|", tournaments.byId.keySet()) + ">"); return true; }
+            tournaments.toggleJoin(p, id);
+            return true;
+        }
+        if (sub.equals("leave")) {
+            String id = args.length > 1 ? args[1].toLowerCase() : null;
+            if (id != null) tournaments.toggleJoin(p, id);
+            else for (String tid : new ArrayList<>(tournaments.byId.keySet())) tournaments.toggleJoin(p, tid);
+            return true;
+        }
+        if ((sub.equals("start") || sub.equals("cancel")) && adminGui.isAdmin(p)) {
+            if (args.length < 2) { msg(p, "Usage: /tournament " + sub + " <" + String.join("|", tournaments.byId.keySet()) + ">"); return true; }
+            if (sub.equals("start")) { tournaments.forceStart(args[1].toLowerCase()); msg(p, "Force-start requested for " + args[1] + "."); }
+            else { tournaments.cancel(args[1].toLowerCase()); msg(p, "Cancelled " + args[1] + " — registration reopened."); }
+            return true;
+        }
+        msg(p, "Usage: /tournament [list|join <id>|leave [id]] — or use the Tournaments hotbar item (Beacon).");
+        return true;
+    }
+
     private void help(Player p) {
         msg(p, "--- 🎄 SodiumPvP Duels ---");
-        msg(p, "Hotbar: Unranked / Ranked / FFA / Stats / Settings");
+        msg(p, "Hotbar: Unranked / Ranked / Tournaments 🏆 / FFA / Stats / Settings");
+        msg(p, "/tournament [join sword|smp] - enter the 24/7 tournaments");
         msg(p, "/duel <player> [kit] [ranked] - challenge a player");
         msg(p, "/duel accept | /duel deny - respond to a challenge");
         msg(p, "/duel queue [kit] | /duel ranked [kit] - auto-match");
@@ -263,6 +325,18 @@ public final class LemonDuels extends JavaPlugin implements Listener {
             if (args.length == 1) {
                 var pool = new ArrayList<>(Kits.enabledNames(this)); pool.add("leave");
                 return pool.stream().filter(x -> x.startsWith(args[0].toLowerCase())).toList();
+            }
+            return Collections.emptyList();
+        }
+        if (name.equals("tournament") || name.equals("tournaments")) {
+            if (args.length == 1) {
+                var out = new ArrayList<>(List.of("list", "join", "leave"));
+                if (s.hasPermission(ADMIN_PERM)) { out.add("start"); out.add("cancel"); }
+                return out.stream().filter(x -> x.startsWith(args[0].toLowerCase())).toList();
+            }
+            if (args.length == 2) {
+                var out = new ArrayList<>(tournaments.byId.keySet());
+                return out.stream().filter(x -> x.startsWith(args[1].toLowerCase())).toList();
             }
             return Collections.emptyList();
         }
@@ -353,5 +427,5 @@ public final class LemonDuels extends JavaPlugin implements Listener {
         }
     }
 
-    @EventHandler public void onQuit(PlayerQuitEvent e) { duels.onQuit(e.getPlayer()); }
+    @EventHandler public void onQuit(PlayerQuitEvent e) { tournaments.onQuit(e.getPlayer()); duels.onQuit(e.getPlayer()); }
 }

@@ -59,6 +59,14 @@ final class Stats {
         save();
     }
 
+    void incTournamentWin(Player p) {
+        touch(p);
+        data.set(path(p.getUniqueId()) + ".tournament-wins", get(p.getUniqueId(), "tournament-wins", 0) + 1);
+        save();
+    }
+
+    int tournamentWins(Player p) { return get(p.getUniqueId(), "tournament-wins", 0); }
+
     /** ranked == true only moves ELO. Returns coins awarded to the winner. */
     int recordWin(Player winner, Player loser, boolean ranked) {
         touch(winner); touch(loser);

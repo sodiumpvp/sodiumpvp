@@ -1,5 +1,5 @@
 name: SodiumPvP
-version: 2.0.0
+version: 2.1.0
 main: com.lemonduels.LemonDuels
 api-version: '26.3'
 description: 🎄 SodiumPvP Christmas duels — hotbar menus, Ranked/Unranked duels, FFA, stats, settings and an OP admin panel. Java + Bedrock (Geyser) ready.
@@ -25,6 +25,12 @@ commands:
   ffa:
     description: FFA commands (open kit menu, join a kit, leave)
     usage: /ffa [kit|leave]
+  tournament:
+    description: SodiumPvP 24/7 tournaments (Sword + Diamond SMP)
+    usage: /tournament [list|join <sword|smp>|leave [id]]
+  tournaments:
+    description: Alias for /tournament
+    usage: /tournaments [list|join <sword|smp>|leave [id]]
 permissions:
   sodiumpvp.admin:
     description: Operators — can open /sodiumadmin and set up the server
