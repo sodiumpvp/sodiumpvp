@@ -21,6 +21,8 @@ dl Floodgate  "$DIR/plugins/floodgate-spigot.jar" "$FLOODGATE_URL"
 dl LuckPerms  "$DIR/plugins/LuckPerms-Bukkit.jar"   "$LUCKPERMS_URL"
 dl WorldEdit  "$DIR/plugins/worldedit-bukkit.jar"   "$WORLDEDIT_URL"
 dl ViaVersion "$DIR/plugins/ViaVersion.jar"         "$VIAVERSION_URL"
+# MCXboxBroadcast runs as a separate always-on process (standalone jar),
+# started in the background below; MCXBOXBROADCAST=off disables it.
 # Custom SodiumPvP plugin (source in plugins-src/, prebuilt jar in plugins/)
 [ -f plugins/SodiumPvP.jar ] && cp -f plugins/SodiumPvP.jar "$DIR/plugins/SodiumPvP.jar"
 
@@ -44,6 +46,12 @@ if ! java -version 2>&1 | grep -qE '"(2[5-9]|[3-9][0-9])\.'; then
 fi
 case "$JAVA" in */*) JAVA="$PWD/$JAVA";; *) JAVA="$(command -v "$JAVA")";; esac
 echo "Java: $($JAVA -version 2>&1 | head -1) | RAM: $MEMORY | Bedrock: UDP 19132 | Java: TCP 25565"
+# Start the Xbox broadcaster alongside the server (own process, auto-restarts).
+# It pings Geyser on 127.0.0.1:19132, so it must share this host with the server.
+if [ "${MCXBOXBROADCAST:-on}" != "off" ] && [ -x ./mcxboxbroadcast.sh ]; then
+  nohup ./mcxboxbroadcast.sh >> mcxboxbroadcast.log 2>&1 &
+  echo "[SodiumPvP] MCXboxBroadcast standalone starting in background (log: mcxboxbroadcast.log)"
+fi
 cd "$DIR"
 exec "$JAVA" -Xms"$MEMORY" -Xmx"$MEMORY" -XX:+UseG1GC -XX:+ParallelRefProcEnabled \
   -XX:MaxGCPauseMillis=200 -jar paper.jar nogui

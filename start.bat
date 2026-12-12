@@ -31,6 +31,16 @@ if not exist server\plugins\ViaVersion.jar (
   echo Downloading ViaVersion ...
   powershell -Command "Invoke-WebRequest -Uri 'https://cdn.modrinth.com/data/P1OZGk5p/versions/pUWEudRB/ViaVersion-5.13.0.jar' -OutFile 'server\plugins\ViaVersion.jar'"
 )
+if not exist mcxboxbroadcast\config mkdir mcxboxbroadcast\config
+if not exist mcxboxbroadcast\config\config.yml copy deploy\mcxboxbroadcast-config.yml mcxboxbroadcast\config\config.yml
+if "%MCXBOXBROADCAST%" NEQ "off" (
+  if not exist mcxboxbroadcast\MCXboxBroadcastStandalone.jar (
+    echo Downloading MCXboxBroadcast standalone ^(Xbox Live broadcast, set MCXBOXBROADCAST=off to skip^) ...
+    powershell -Command "Invoke-WebRequest -Uri 'https://github.com/MCXboxBroadcast/Broadcaster/releases/download/167/MCXboxBroadcastStandalone.jar' -OutFile 'mcxboxbroadcast\MCXboxBroadcastStandalone.jar'"
+  )
+  echo Starting MCXboxBroadcast standalone in its own window ...
+  start "SodiumPvP MCXboxBroadcast" /D mcxboxbroadcast cmd /c java -jar MCXboxBroadcastStandalone.jar
+)
 if exist plugins\SodiumPvP.jar copy /Y plugins\SodiumPvP.jar server\plugins\SodiumPvP.jar
 if not exist server\server.properties copy server.properties server\server.properties
 if not exist server\plugins\Geyser-Spigot mkdir server\plugins\Geyser-Spigot

@@ -1,0 +1,29 @@
+# systemd unit: MCXboxBroadcast Standalone (Xbox Live broadcast for SodiumPvP).
+# Runs as its own always-on process next to the Paper+Geyser server unit
+# (deploy/minecraft-duels.service). It pings Geyser on 127.0.0.1:19132, so it
+# must run on the same host as the server — which this unit guarantees.
+# Install (adjust paths/user first):
+#   sudo cp deploy/mcxboxbroadcast.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now mcxboxbroadcast
+# First run prints a Microsoft sign-in code in the journal — sign in with the
+# bot/alt Xbox account (see README "Xbox Live broadcast"):
+#   journalctl -u mcxboxbroadcast -f | grep -i "microsoft.com/link"
+# Logs: journalctl -u mcxboxbroadcast -f
+[Unit]
+Description=SodiumPvP MCXboxBroadcast (Xbox Live broadcast for SodiumPvP)
+After=minecraft-duels.service network-online.target
+Wants=minecraft-duels.service network-online.target
+
+[Service]
+Type=simple
+User=minecraft
+WorkingDirectory=/opt/sodiumpvp
+ExecStart=/opt/sodiumpvp/mcxboxbroadcast.sh
+ExecStop=/bin/sh -c 'touch /opt/sodiumpvp/mcxboxbroadcast/stop-mcxbox; pkill -TERM -f "MCXboxBroadcastStandalone.jar" || true'
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+LimitNOFILE=10000
+
+[Install]
+WantedBy=multi-user.target

@@ -16,4 +16,6 @@ for jar in /opt/plugins/*.jar; do
 done
 mkdir -p plugins/Geyser-Spigot
 [ -f plugins/Geyser-Spigot/config.yml ] || cp /opt/geyser-config.yml plugins/Geyser-Spigot/config.yml
+# MCXboxBroadcast standalone runs as its own compose service (see Dockerfile
+# stage `mcxboxbroadcast`); nothing to seed into the Paper plugins folder.
 exec "$@"

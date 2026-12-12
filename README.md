@@ -33,7 +33,43 @@ Extras: ELO + ranks (Bronze→👑 Legend), coins, win streaks, lobby scoreboard
 kit snapshots restored after matches, challenge timeouts, tab-complete.
 
 Bundled plugins: **SodiumPvP** (custom, source in `plugins-src/lemonduels/`),
-LuckPerms (ranks/permissions), WorldEdit (building), ViaVersion (older Java versions), Geyser + Floodgate.
+LuckPerms (ranks/permissions), WorldEdit (building), ViaVersion (older Java versions), Geyser + Floodgate +
+**MCXboxBroadcast** (Xbox Live broadcast, see below).
+
+## Xbox Live broadcast (MCXboxBroadcast standalone) 🎮
+
+[MCXboxBroadcast](https://github.com/MCXboxBroadcast/Broadcaster) (pinned release `167`) runs here as
+the upstream **Standalone** jar — its own always-on process next to Paper+Geyser — for maximum
+customizability. It pings Geyser on `127.0.0.1:19132`, syncs the session MOTD/details to Xbox Live,
+and SodiumPvP shows up in the Xbox/Windows Bedrock **Friends tab** as a joinable session for friends
+of the bot account. No extra ports.
+
+**It runs all the time, in every launch mode:**
+
+| Mode | How it stays on |
+|---|---|
+| Docker | `mcxboxbroadcast` compose service (`restart: unless-stopped`, shares the minecraft network namespace) |
+| Bare metal | `start.sh` auto-starts it in the background; `watchdog.sh` keeps both alive |
+| systemd | `deploy/mcxboxbroadcast.service` next to `minecraft-duels.service` |
+| Windows | `start.bat` launches it in its own window |
+
+Disable anytime with `MCXBOXBROADCAST=off`, or stop it standalone via `touch mcxboxbroadcast/stop-mcxbox`.
+
+**Fully customizable:** live config is seeded on first run to `mcxboxbroadcast/config/config.yml`
+(template: `deploy/mcxboxbroadcast-config.yml`) — session address/port/update rate, friend-sync
+(auto-accept friend requests, auto-invite, expiry), and Slack/Discord webhook notifications for
+expired sessions. Edit, restart the broadcaster, done.
+
+**One-time sign-in (server owner only — needs your Xbox login):**
+
+1. Start the server; the broadcaster log (`mcxboxbroadcast.log`, or `journalctl -u mcxboxbroadcast -f`)
+   shows: `To sign in, use a web browser to open https://www.microsoft.com/link and enter the code XXXXXXXX`
+2. Open that link, enter the code, and sign in with the **bot/alt Xbox account** (upstream recommends
+   an alt account, since the tool emulates a Minecraft client).
+3. On Xbox/Windows, send a friend request **to** that bot account (auto-accept is on by default).
+4. In the Bedrock **Friends tab** the bot account appears online, playing Minecraft — join SodiumPvP from there.
+
+Login tokens live in `mcxboxbroadcast/` — credential material, git-ignored here; never commit or share it.
 
 ## Run it (24/7 options)
 

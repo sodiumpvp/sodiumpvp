@@ -6,3 +6,6 @@ server/
 third-party-jars/
 plugins-src/lemonduels/build/
 plugins-src/lemonduels/.gradle/
+# MCXboxBroadcast standalone runtime (jar, config, Xbox login tokens) — NEVER commit
+mcxboxbroadcast/
+*.accounts.json

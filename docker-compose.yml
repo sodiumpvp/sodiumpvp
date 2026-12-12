@@ -25,3 +25,19 @@ services:
       retries: 3
     stdin_open: true
     tty: true
+  mcxboxbroadcast:
+    # Standalone Xbox Live broadcaster: shows SodiumPvP in the Bedrock
+    # Friends tab for friends of the signed-in bot account. Runs all the
+    # time next to the server; config lives in ./mcxboxbroadcast/config/.
+    build:
+      context: .
+      target: mcxboxbroadcast
+    container_name: sodiumpvp-xbox
+    restart: unless-stopped
+    # Shares the minecraft container's network so its 127.0.0.1:19132 ping
+    # reaches Geyser. Remove `depends_on`+this service to disable the broadcast.
+    network_mode: service:minecraft
+    depends_on:
+      - minecraft
+    volumes:
+      - ./mcxboxbroadcast/config:/opt/app/config

@@ -36,3 +36,18 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
   CMD bash -c 'exec 3<>/dev/tcp/127.0.0.1/25565' || exit 1
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["sh", "-c", "exec java -Xms${MEMORY} -Xmx${MEMORY} -XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=200 -jar /opt/paper.jar nogui"]
+
+# --- MCXboxBroadcast Standalone (Xbox Live broadcast, own always-on process) ---
+# Built as a second image target (`docker compose` service `mcxboxbroadcast`).
+# It must share the minecraft container's network namespace (see compose:
+# network_mode: service:minecraft) so 127.0.0.1:19132 reaches Geyser.
+FROM eclipse-temurin:25-jre AS mcxboxbroadcast
+ARG MCXBOX_STANDALONE_URL="https://github.com/MCXboxBroadcast/Broadcaster/releases/download/167/MCXboxBroadcastStandalone.jar"
+WORKDIR /opt/app
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && curl -fsSL -o MCXboxBroadcastStandalone.jar "$MCXBOX_STANDALONE_URL"
+COPY deploy/mcxboxbroadcast-config.yml /opt/app/config.example.yml
+# Seed config on first run only (the /opt/app/config volume holds the live,
+# customizable config + Xbox login tokens — never bake tokens into the image).
+ENTRYPOINT ["sh", "-c", "mkdir -p config && { [ -f config/config.yml ] || cp config.example.yml config/config.yml; } && exec java -jar MCXboxBroadcastStandalone.jar"]

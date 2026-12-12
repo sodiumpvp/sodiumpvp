@@ -5,6 +5,11 @@
 set -u
 cd "$(dirname "$0")"
 MEMORY="${1:-2G}"
+# Xbox broadcast runs as its own always-on process next to the server.
+./mcxboxbroadcast.sh > mcxboxbroadcast.log 2>&1 &
+MCXBOX_WATCHDOG_PID=$!
+cleanup() { touch mcxboxbroadcast/stop-mcxbox 2>/dev/null || true; kill $MCXBOX_WATCHDOG_PID 2>/dev/null || true; }
+trap cleanup INT TERM EXIT
 while [ ! -f stop-watchdog ]; do
   ./start.sh "$MEMORY"
   echo "[watchdog] server exited (code $?). Restarting in 10s — create ./stop-watchdog to stop for good."
